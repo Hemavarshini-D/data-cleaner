@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Last Operation — Sortify AI{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto mt-8">
+    <div class="text-center mb-12">
+        <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-r from-green-400 to-emerald-600 mb-6 shadow-xl shadow-green-500/20 text-white relative">
+            <div class="absolute inset-0 rounded-full border-4 border-white/20 animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
+            <i class="fa-solid fa-check-double text-5xl"></i>
+        </div>
+        <h1 class="text-5xl font-extrabold tracking-tight mb-4 bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">Last Operation</h1>
+        <p class="text-xl text-gray-400">Detailed breakdown of the most recent task.</p>
+    </div>
+
+    <!-- Results Overview Card -->
+    <div class="glass-card rounded-3xl p-8 md:p-12 relative overflow-hidden">
+        <!-- Background accents -->
+        <div class="absolute top-0 right-0 w-64 h-64 bg-green-500/10 rounded-full blur-[80px] -z-10"></div>
+        <div class="absolute bottom-0 left-0 w-64 h-64 bg-blue-500/10 rounded-full blur-[80px] -z-10"></div>
+        
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12 border-b border-white/10 pb-12">
+            <div class="text-center">
+                <p class="text-gray-400 text-sm font-medium mb-2 uppercase tracking-wider">Task Type</p>
+                <p class="text-2xl font-bold capitalize text-white">
+                    {% if job.task_type == 'deduplicate' %}
+                        <span class="text-rose-400"><i class="fa-solid fa-trash mr-2"></i>Dedupe</span>
+                    {% elif job.task_type == 'ai_process' %}
+                        <span class="text-purple-400"><i class="fa-solid fa-brain mr-2"></i>AI Scan</span>
+                    {% else %}
+                        <span class="text-blue-400"><i class="fa-solid fa-folder-tree mr-2"></i>Sort</span>
+                    {% endif %}
+                </p>
+            </div>
+            
+            <div class="text-center border-l border-white/10">
+                <p class="text-gray-400 text-sm font-medium mb-2 uppercase tracking-wider">Processed</p>
+                <div class="text-3xl font-bold flex items-baseline justify-center gap-1">
+                    <span class="text-white count-up" data-target="{{ job.files_processed }}">0</span>
+                    <span class="text-sm text-gray-500">files</span>
+                </div>
+            </div>
+            
+            <div class="text-center border-l border-white/10">
+                <p class="text-gray-400 text-sm font-medium mb-2 uppercase tracking-wider">Time Taken</p>
+                <div class="text-3xl font-bold flex items-baseline justify-center gap-1">
+                    <span class="text-emerald-400">{{ job.time_taken }}</span>
+                    <span class="text-sm text-gray-500">sec</span>
+                </div>
+            </div>
+            
+            <div class="text-center border-l border-white/10">
+                <p class="text-gray-400 text-sm font-medium mb-2 uppercase tracking-wider">Status</p>
+                <div class="inline-flex items-center px-3 py-1 rounded-full bg-green-500/20 text-green-400 text-sm font-bold border border-green-500/30">
+                    <div class="w-2 h-2 rounded-full bg-green-400 mr-2 animate-pulse"></div>
+                    SUCCESS
+                </div>
+            </div>
+        </div>
+
+        <!-- Details Section -->
+        <div class="bg-black/20 rounded-2xl p-6 md:p-8">
+            <h3 class="text-xl font-semibold mb-6 flex items-center gap-3">
+                <i class="fa-solid fa-magnifying-glass-chart text-blue-400"></i> Operation Details
+            </h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Data visual -->
+                <div class="space-y-4">
+                    {% for key, val in details.items() %}
+                    <div>
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-300 font-medium capitalize">{{ key }}</span>
+                            <span class="text-white font-bold">
+                                {% if val is iterable and val is not string %}
+                                    {{ val|length }} items
+                                {% else %}
+                                    {{ val }}
+                                {% endif %}
+                            </span>
+                        </div>
+                        {% if val is number %}
+                        <div class="w-full bg-slate-800/50 rounded-full h-2.5 overflow-hidden">
+                            {% set pct = ((val / (job.files_processed if job.files_processed > 0 else 1)) * 100) %}
+                            <div class="bg-gradient-to-r from-blue-500 to-purple-500 h-2.5 rounded-full" style="width: {{ pct if pct <= 100 else 100 }}%"></div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    
+                    {% if not details %}
+                        <p class="text-gray-500 italic">No detailed breakdown available for this task.</p>
+                    {% endif %}
+                </div>
+                
+                <div class="flex items-center justify-center">
+                    {% if job.task_type == 'sort' and details %}
+                        <div class="w-48 h-48">
+                            <canvas id="resultChart"></canvas>
+                        </div>
+                    {% else %}
+                        <i class="fa-solid fa-chart-line text-8xl text-white/5"></i>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-10 text-center flex justify-center gap-4">
+            <a href="{{ url_for('sorter') }}" class="px-8 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium transition-all duration-300 backdrop-blur-sm shadow-md flex items-center gap-2">
+                <i class="fa-solid fa-arrow-left"></i> Back to Sorter
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white font-medium transition-all duration-300 shadow-xl shadow-blue-500/20 hover:scale-105 flex items-center gap-2">
+                Go to Dashboard <i class="fa-solid fa-chart-pie"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Animated Counters
+    const counters = document.querySelectorAll('.count-up');
+    const speed = 200; 
+
+    counters.forEach(counter => {
+        const updateCount = () => {
+            const target = +counter.getAttribute('data-target');
+            const count = +counter.innerText;
+            const inc = target / speed;
+
+            if (count < target) {
+                counter.innerText = Math.ceil(count + inc);
+                setTimeout(updateCount, 1);
+            } else {
+                counter.innerText = target;
+            }
+        };
+        updateCount();
+    });
+
+    {% if job.task_type == 'sort' and details %}
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('resultChart').getContext('2d');
+        const details = {{ details|tojson }};
+        
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(details),
+                datasets: [{
+                    data: Object.values(details),
+                    backgroundColor: [
+                        '#3b82f6', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#ef4444'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    });
+    {% endif %}
+</script>
+{% endblock %}

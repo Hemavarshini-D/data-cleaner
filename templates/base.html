@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI File Sorter{% endblock %}</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        glass: 'rgba(255, 255, 255, 0.04)',
+                        glassBorder: 'rgba(255, 255, 255, 0.07)'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-[#070d1a] text-white font-[Outfit] min-h-screen relative overflow-x-hidden">
+
+    <!-- Animated Background -->
+    <div class="fixed top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+        <div class="absolute top-[-15%] left-[-10%] w-[500px] h-[500px] bg-indigo-700 rounded-full mix-blend-multiply filter blur-[140px] opacity-25 animate-blob"></div>
+        <div class="absolute top-[30%] right-[-15%] w-[450px] h-[450px] bg-violet-700 rounded-full mix-blend-multiply filter blur-[140px] opacity-20 animate-blob animation-delay-2000"></div>
+        <div class="absolute bottom-[-15%] left-[25%] w-[400px] h-[400px] bg-blue-700 rounded-full mix-blend-multiply filter blur-[140px] opacity-20 animate-blob animation-delay-4000"></div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="toast bg-[#0d1626]/90 border border-white/10 px-5 py-4 rounded-2xl shadow-2xl flex items-center gap-3 transform transition-all duration-300 translate-x-full opacity-0">
+                        {% if category == 'success' %}
+                            <div class="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                                <i class="fa-solid fa-check text-emerald-400 text-sm"></i>
+                            </div>
+                        {% elif category == 'danger' %}
+                            <div class="w-8 h-8 rounded-lg bg-red-500/20 flex items-center justify-center">
+                                <i class="fa-solid fa-xmark text-red-400 text-sm"></i>
+                            </div>
+                        {% else %}
+                            <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center">
+                                <i class="fa-solid fa-info text-blue-400 text-sm"></i>
+                            </div>
+                        {% endif %}
+                        <p class="font-medium text-sm text-gray-200">{{ message }}</p>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="flex h-screen overflow-hidden">
+        {% if session.get('user_id') %}
+        <!-- ── Sidebar ─────────────────────────────────────── -->
+        <aside class="w-[72px] lg:w-[260px] flex flex-col h-full relative z-20 flex-shrink-0">
+
+            <!-- Logo -->
+            <div class="logo-area h-[70px] flex items-center justify-center lg:justify-start lg:px-6 gap-3 flex-shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 flex-shrink-0">
+                    <i class="fa-solid fa-microchip text-white text-base"></i>
+                </div>
+                <div class="hidden lg:block">
+                    <div class="font-black text-base tracking-wide text-white leading-none">Sortify</div>
+                    <div class="text-[10px] font-bold text-indigo-400 tracking-[0.2em] uppercase leading-none mt-0.5">AI Pro</div>
+                </div>
+            </div>
+
+            <!-- Nav -->
+            <nav class="flex-1 py-4 px-3 flex flex-col gap-1 overflow-y-auto scrollbar-hide">
+                <div class="sidebar-label hidden lg:block">Main Menu</div>
+
+                <a href="{{ url_for('dashboard') }}"
+                   class="nav-item {% if request.endpoint == 'dashboard' %}active-dashboard{% endif %}">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0
+                        {% if request.endpoint == 'dashboard' %}bg-indigo-500/20{% else %}bg-white/5{% endif %}">
+                        <i class="fa-solid fa-chart-pie text-sm
+                            {% if request.endpoint == 'dashboard' %}text-indigo-400{% else %}text-gray-500{% endif %}"></i>
+                    </div>
+                    <span class="hidden lg:block font-semibold text-[0.85rem]">Dashboard</span>
+                    {% if request.endpoint == 'dashboard' %}
+                    <span class="hidden lg:block ml-auto text-[9px] font-black uppercase tracking-widest bg-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded-md">Live</span>
+                    {% endif %}
+                </a>
+
+                <a href="{{ url_for('sorter') }}"
+                   class="nav-item {% if request.endpoint == 'sorter' %}active-sorter{% endif %}">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0
+                        {% if request.endpoint == 'sorter' %}bg-blue-500/20{% else %}bg-white/5{% endif %}">
+                        <i class="fa-solid fa-folder-tree text-sm
+                            {% if request.endpoint == 'sorter' %}text-blue-400{% else %}text-gray-500{% endif %}"></i>
+                    </div>
+                    <span class="hidden lg:block font-semibold text-[0.85rem]">AI Sorter</span>
+                </a>
+
+                <a href="{{ url_for('results') }}"
+                   class="nav-item {% if request.endpoint == 'results' %}active-results{% endif %}">
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0
+                        {% if request.endpoint == 'results' %}bg-pink-500/20{% else %}bg-white/5{% endif %}">
+                        <i class="fa-solid fa-clock-rotate-left text-sm
+                            {% if request.endpoint == 'results' %}text-pink-400{% else %}text-gray-500{% endif %}"></i>
+                    </div>
+                    <span class="hidden lg:block font-semibold text-[0.85rem]">Recent Activity</span>
+                </a>
+            </nav>
+
+            <!-- Bottom: Status + Logout -->
+            <div class="p-3 flex flex-col gap-2 border-t border-white/[0.05]">
+                <!-- Status badge -->
+                <div class="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-xl bg-emerald-500/5 border border-emerald-500/10">
+                    <div class="relative flex-shrink-0">
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 status-dot"></span>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold text-emerald-400">Core Online</div>
+                        <div class="text-[9px] text-emerald-600 uppercase tracking-widest font-bold">All Systems Nominal</div>
+                    </div>
+                </div>
+
+                <a href="{{ url_for('logout') }}" class="logout-btn">
+                    <div class="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center flex-shrink-0 transition-colors group-hover:bg-red-500/10">
+                        <i class="fa-solid fa-arrow-right-from-bracket text-sm text-gray-500"></i>
+                    </div>
+                    <span class="hidden lg:block font-semibold text-[0.85rem]">Logout</span>
+                </a>
+            </div>
+        </aside>
+        {% endif %}
+
+        <!-- ── Main Content ───────────────────────────────── -->
+        <main class="flex-1 h-full overflow-y-auto overflow-x-hidden relative scrollbar-hide">
+            <div class="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto w-full min-h-full">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-[#070d1a]/85 backdrop-blur-sm z-[100] flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 hidden">
+        <div class="relative w-24 h-24 mb-6">
+            <div class="absolute inset-0 border-t-2 border-indigo-500 rounded-full animate-spin"></div>
+            <div class="absolute inset-2 border-r-2 border-violet-500 rounded-full animate-spin reverse-spin"></div>
+            <div class="absolute inset-4 border-b-2 border-blue-400 rounded-full animate-spin" style="animation-duration:1.5s"></div>
+            <div class="absolute inset-0 flex items-center justify-center">
+                <i class="fa-solid fa-robot text-xl text-white/80"></i>
+            </div>
+        </div>
+        <h3 class="text-lg font-bold tracking-wide text-white" id="loading-text">Processing Files...</h3>
+        <p class="mt-1.5 text-sm text-gray-500 font-medium" id="loading-subtext">This might take a moment.</p>
+        <div class="mt-5 flex gap-1.5">
+            <div class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-bounce" style="animation-delay:0s"></div>
+            <div class="w-1.5 h-1.5 rounded-full bg-violet-500 animate-bounce" style="animation-delay:0.15s"></div>
+            <div class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce" style="animation-delay:0.3s"></div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
